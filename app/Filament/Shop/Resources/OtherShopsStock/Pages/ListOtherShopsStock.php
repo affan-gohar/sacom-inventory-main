@@ -33,7 +33,7 @@ class ListOtherShopsStock extends ListRecords
 
     public function getSubheading(): ?string
     {
-        return 'Read-only. Search a product to see which branch has it available for pickup.';
+        return 'Read-only. Search a product to see which branch has it available for pickup, and its unit price.';
     }
 
     protected function getHeaderActions(): array
