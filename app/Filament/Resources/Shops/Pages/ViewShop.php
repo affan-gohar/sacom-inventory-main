@@ -8,19 +8,24 @@ use App\Domain\Actions\RecordLocalStockIn;
 use App\Domain\Actions\RecordPayment;
 use App\Domain\Actions\ReturnToMain;
 use App\Domain\Actions\TransferStock;
+use App\Domain\ShopMonthlyReport;
 use App\Enums\ShopType;
 use App\Filament\Resources\Shops\ShopResource;
 use App\Filament\Support\InventoryForm;
 use App\Filament\Support\PaymentForm;
+use App\Filament\Support\ShopMonthlyReportExcel;
 use App\Models\Shop;
 use Carbon\Carbon;
+use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\Placeholder;
+use Filament\Forms\Components\Select;
 use Filament\Resources\Pages\ViewRecord;
 use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /** @property Shop $record */
 class ViewShop extends ViewRecord
@@ -84,6 +89,17 @@ class ViewShop extends ViewRecord
                     'Sale recorded'))
                 ->after($after),
 
+            Action::make('exportProfit')->label('Export monthly profit (Excel)')->icon(Heroicon::OutlinedArrowDownTray)->color('gray')
+                ->modalHeading(fn () => "Monthly profit report — {$shop()->name}")
+                ->modalDescription('Every item delivered to this shop in the month, with selling price, current cost, profit and payment status (as at now).')
+                ->modalSubmitActionLabel('Download Excel')
+                ->schema([
+                    Select::make('month')->label('Month')->required()->searchable()
+                        ->options(fn () => self::monthOptions())
+                        ->default(fn () => now()->format('Y-m')),
+                ])
+                ->action(fn (array $data) => self::downloadProfit($shop(), $data['month'])),
+
             ActionGroup::make([
                 Action::make('localStockIn')->label('Local stock-in (skip Main)')->icon(Heroicon::OutlinedPlus)->color('success')
                     ->modalHeading(fn () => "Local stock-in — {$shop()->name}")->modalWidth(Width::FourExtraLarge)
@@ -126,5 +142,29 @@ class ViewShop extends ViewRecord
                 EditAction::make(),
             ])->label('More')->button()->icon(Heroicon::OutlinedEllipsisVertical),
         ];
+    }
+
+    /**
+     * Months that can be exported, newest first: next month back to January 2020.
+     *
+     * @return array<string, string> 'Y-m' => 'December 2026'
+     */
+    public static function monthOptions(): array
+    {
+        $options = [];
+        for ($m = CarbonImmutable::now()->startOfMonth()->addMonthNoOverflow(); $m->year >= 2020; $m = $m->subMonthNoOverflow()) {
+            $options[$m->format('Y-m')] = $m->format('F Y');
+        }
+
+        return $options;
+    }
+
+    private static function downloadProfit(Shop $shop, string $month): BinaryFileResponse
+    {
+        abort_unless(array_key_exists($month, self::monthOptions()), 422, 'Choose a month from the list.');
+
+        $report = ShopMonthlyReport::for($shop, CarbonImmutable::createFromFormat('!Y-m', $month, config('app.timezone')));
+
+        return response()->download(ShopMonthlyReportExcel::write($report), ShopMonthlyReportExcel::fileName($report))->deleteFileAfterSend();
     }
 }
