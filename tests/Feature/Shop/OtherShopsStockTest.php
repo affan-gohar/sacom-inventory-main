@@ -43,6 +43,25 @@ it('shows live stock of the allowed shops only, read-only', function () {
         ->assertActionDoesNotExist('create');
 });
 
+it('shows the catalogue unit price but never the purchase cost', function () {
+    Livewire::test(ListOtherShopsStock::class)
+        ->assertTableColumnStateSet('unit_price', 'RM 35.00', ShopStock::query()->where('shop_id', $this->main->id)->firstOrFail())
+        ->assertSee('RM 35.00')
+        ->assertDontSee('777.31');
+
+    $this->get('/shop/other-shops-stock')->assertOk()->assertSee('Unit price')->assertSee('RM 35.00')->assertDontSee('777.31');
+});
+
+it('shows no price for a branch-local product, whose price is that branch\'s own cost', function () {
+    app(RecordLocalStockIn::class)->handle($this->om, [['product_name' => 'Om Local Cable', 'qty' => 3, 'unit_cost' => '4.37']]);
+    $row = ShopStock::query()->whereHas('product', fn ($q) => $q->where('name', 'Om Local Cable'))->firstOrFail();
+
+    Livewire::test(ListOtherShopsStock::class)
+        ->assertCanSeeTableRecords([$row])
+        ->assertTableColumnStateNotSet('unit_price', 'RM 4.37', $row)
+        ->assertDontSee('4.37');
+});
+
 it('narrows to one shop from a dashboard card and ignores shops it may not view', function () {
     Livewire::withQueryParams(['shop' => $this->om->id])->test(ListOtherShopsStock::class)
         ->assertCanSeeTableRecords(ShopStock::query()->where('shop_id', $this->om->id)->get())
