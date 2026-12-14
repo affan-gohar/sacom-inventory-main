@@ -28,6 +28,8 @@ class AdminPanelProvider extends PanelProvider
             ->path('admin')
             ->login(Login::class)
             ->brandName('SACOM Inventory')
+            ->brandLogo(fn () => view('filament.brand', ['name' => 'SACOM Inventory']))
+            ->brandLogoHeight('2.25rem')
             ->favicon(asset('favicon.ico'))
             ->sidebarCollapsibleOnDesktop()
             ->maxContentWidth('full')
