@@ -27,6 +27,8 @@ class ShopPanelProvider extends PanelProvider
             ->path('shop')
             ->login(Login::class)
             ->brandName(fn () => 'SACOM — '.(auth()->user()?->shop?->name ?? 'Shop Portal'))
+            ->brandLogo(fn () => view('filament.brand', ['name' => 'SACOM — '.(auth()->user()?->shop?->name ?? 'Shop Portal')]))
+            ->brandLogoHeight('2.25rem')
             ->favicon(asset('favicon.ico'))
             ->sidebarCollapsibleOnDesktop()
             ->maxContentWidth('full')
