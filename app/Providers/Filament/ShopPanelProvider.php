@@ -3,6 +3,7 @@
 namespace App\Providers\Filament;
 
 use App\Filament\Auth\Login;
+use App\Filament\Support\Branding;
 use App\Http\Middleware\AuthenticatePanel;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -29,7 +30,7 @@ class ShopPanelProvider extends PanelProvider
             ->brandName(fn () => 'SACOM — '.(auth()->user()?->shop?->name ?? 'Shop Portal'))
             ->brandLogo(fn () => view('filament.brand', ['name' => 'SACOM — '.(auth()->user()?->shop?->name ?? 'Shop Portal')]))
             ->brandLogoHeight('2.25rem')
-            ->favicon(asset('favicon.ico'))
+            ->favicon(Branding::faviconUrl())
             ->sidebarCollapsibleOnDesktop()
             ->maxContentWidth('full')
             ->colors([

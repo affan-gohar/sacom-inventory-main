@@ -3,8 +3,10 @@
 use App\Models\Shop;
 use App\Models\User;
 
-it('links the SACOM favicon on both panels', function (string $path) {
-    $this->get($path)->assertOk()->assertSee('favicon.ico');
+it('links the favicon with a content hash on both panels, so CDN and browser caches cannot serve a stale icon', function (string $path) {
+    $hash = substr(md5_file(public_path('favicon.ico')), 0, 8);
+
+    $this->get($path)->assertOk()->assertSee('favicon.ico?v='.$hash, escape: false);
 })->with(['/admin/login', '/shop/login']);
 
 it('ships a real favicon file, not an empty placeholder', function () {
