@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Products;
 use App\Domain\Actions\RecordCounterSale;
 use App\Domain\Actions\RecordStockIn;
 use App\Domain\Actions\TransferStock;
+use App\Domain\Money;
 use App\Filament\Resources\Products\Pages\ManageProducts;
 use App\Filament\Resources\Products\Pages\ViewProduct;
 use App\Filament\Resources\Products\RelationManagers\MovementsRelationManager;
@@ -49,7 +50,9 @@ class ProductResource extends Resource
             TextInput::make('name')->required()->maxLength(255)->unique(ignoreRecord: true),
             Select::make('category_id')->relationship('category', 'name')->required()->searchable()->preload()
                 ->createOptionForm([TextInput::make('name')->required(), TextInput::make('low_stock_threshold')->integer()->default(10)->required()]),
-            TextInput::make('selling_price')->label('Selling price (Tier 2 & 3)')->prefix('RM')->numeric()->minValue(0)->required(),
+            TextInput::make('selling_price')
+                ->label(fn (?Product $record) => $record?->isLocal() ? 'Unit / staff price (shown to other branches)' : 'Selling price (Tier 2 & 3)')
+                ->prefix('RM')->numeric()->minValue(0)->required(),
             TextInput::make('purchase_cost')->label('Purchase cost (admin only)')->prefix('RM')->numeric()->minValue(0)
                 ->helperText('Optional. Updated automatically from the latest stock-in.'),
             TextInput::make('opening_qty')->label('Opening quantity (Main Shop)')->integer()->minValue(0)->default(0)
@@ -137,7 +140,12 @@ class ProductResource extends Resource
                         ->action(fn (Product $record, array $data, Action $action) => InventoryForm::run($action,
                             fn () => app(RecordCounterSale::class)->handle([['product_id' => $record->id, 'qty' => $data['qty'], 'unit_price' => $data['unit_price']]], $data['note'] ?? null, Carbon::parse($data['occurred_at'])),
                             'Counter sale recorded')),
-                    EditAction::make(),
+                    EditAction::make()
+                        // A price typed for a branch-local product is a real staff price from now on.
+                        ->mutateDataUsing(fn (array $data, Product $record) => $record->isLocal()
+                            && Money::toSen($data['selling_price'] ?? null) !== Money::toSen($record->selling_price)
+                            ? [...$data, 'has_staff_price' => true]
+                            : $data),
                 ]),
             ]);
     }

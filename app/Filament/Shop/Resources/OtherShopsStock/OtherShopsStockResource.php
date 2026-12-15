@@ -17,9 +17,9 @@ use Illuminate\Database\Eloquent\Builder;
 
 /**
  * Read-only stock of the other shops the admin allowed this login to see: product, quantity and the
- * catalogue selling price (the branch/staff price). Purchase cost is never selected or shown. A
- * branch-local product shows no price, because its selling_price is seeded from that branch's own
- * purchase cost (see RecordLocalStockIn). Always scoped to the allowed shops, whatever filter is applied.
+ * unit/staff price where that shop's tier allows it (Product::staffPriceAt — no price for Tier 3
+ * shops, nor for a local product without a real staff price). Purchase cost is never selected or
+ * shown. Always scoped to the allowed shops, whatever filter is applied.
  */
 class OtherShopsStockResource extends Resource
 {
@@ -66,7 +66,7 @@ class OtherShopsStockResource extends Resource
         return parent::getEloquentQuery()
             ->whereIn('shop_id', self::allowedShopIds())
             ->whereRaw('qty_main + qty_local > 0')
-            ->with('product:id,name,selling_price,shop_id', 'shop:id,name');
+            ->with('product:id,name,selling_price,shop_id,has_staff_price', 'shop:id,name,type');
     }
 
     public static function table(Table $table): Table
@@ -76,7 +76,7 @@ class OtherShopsStockResource extends Resource
                 TextColumn::make('product.name')->label('Product')->searchable()->sortable()->weight('bold'),
                 TextColumn::make('shop.name')->label('Shop'),
                 TextColumn::make('unit_price')->label('Unit price')
-                    ->state(fn (ShopStock $record) => $record->product->isLocal() ? null : Money::format($record->product->selling_price))
+                    ->state(fn (ShopStock $record) => ($price = $record->product->staffPriceAt($record->shop)) === null ? null : Money::format($price))
                     ->placeholder('—'),
                 TextColumn::make('available')->label('Available')->weight('bold')->color('primary')
                     ->state(fn (ShopStock $record) => $record->total()),
